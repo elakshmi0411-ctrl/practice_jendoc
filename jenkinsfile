@@ -11,26 +11,22 @@ pipeline {
     }
 
     stages {
-        stage('Checkout') {
-            steps {
-                checkout scm
-            }
-        }
-
         stage('Build & Test') {
             steps {
-                sh 'mvn clean test package'
+                bat 'mvn clean test package'
             }
         }
 
         stage('Docker Build & Push') {
             steps {
-                script {
-                    def imgBuild = docker.build("${IMAGE_NAME}:${BUILD_NUMBER}")
-                    docker.withRegistry('https://index.docker.io/v1/', 'dockerhub-creds') {
-                        imgBuild.push()
-                        imgBuild.push('latest')
-                    }
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds', usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
+                    bat """
+                        echo %DH_PASS% | docker login -u %DH_USER% --password-stdin
+                        docker build -t %IMAGE_NAME%:%BUILD_NUMBER% -t %IMAGE_NAME%:latest .
+                        docker push %IMAGE_NAME%:%BUILD_NUMBER%
+                        docker push %IMAGE_NAME%:latest
+                        docker logout
+                    """
                 }
             }
         }
