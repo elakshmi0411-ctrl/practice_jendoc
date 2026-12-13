@@ -1,0 +1,44 @@
+pipeline {
+    agent any
+
+    tools {
+        maven 'maven3'
+        jdk 'jdk25'
+    }
+
+    environment {
+        IMAGE_NAME = 'lakshmee04/jendoc'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build & Test') {
+            steps {
+                sh 'mvn clean test package'
+            }
+        }
+
+        stage('Docker Build & Push') {
+            steps {
+                script {
+                    def imgBuild = docker.build("${IMAGE_NAME}:${BUILD_NUMBER}")
+                    docker.withRegistry('https://index.docker.io/v1/', 'dockerhub-creds') {
+                        imgBuild.push()
+                        imgBuild.push('latest')
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
